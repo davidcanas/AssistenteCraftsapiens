@@ -7,6 +7,7 @@ import {
 	PublicThreadChannel,
 	type AnyThreadChannel,
 	type Interaction,
+	type PossiblyUncachedThread,
 } from "oceanic.js";
 import type DGClient from "../../structures/Client";
 import { analyzeSuggestion, type SuggestionVerdict } from "./analyzer";
@@ -318,6 +319,17 @@ export async function handleForumThreadCreate(client: DGClient, thread: AnyThrea
 	}
 }
 
+export async function handleForumThreadDelete(_client: DGClient, thread: PossiblyUncachedThread): Promise<void> {
+	const config = getSugestoesConfig();
+	if (!config.enabled) {
+		return;
+	}
+	if ("parentID" in thread && thread.parentID !== config.forumChannelId) {
+		return;
+	}
+	await Sugestao.deleteOne({ threadId: thread.id, parentId: config.forumChannelId }).catch(() => undefined);
+}
+
 export function isSuggestionInteraction(interaction: Interaction): interaction is ComponentInteraction {
 	if (!(interaction instanceof ComponentInteraction)) {
 		return false;
@@ -337,27 +349,9 @@ export async function handleSuggestionInteraction(
 	const config = getSugestoesConfig();
 	const isStaff = memberIsSuggestionStaff(interaction.member, config, client.allowedUsers);
 
-	if (parsed.action === "dismiss") {
-		if (!isStaff) {
-			await interaction.createMessage({
-				content: "Apenas membros da equipe podem dispensar este aviso.",
-				flags: MessageFlags.EPHEMERAL,
-			});
-			return;
-		}
-		await interaction.deferUpdate();
-		await interaction.message.delete().catch(() => undefined);
-		await Sugestao.updateOne(
-			{ threadId: parsed.threadId },
-			{ $set: { feedbackMessageId: null, updatedAt: new Date() } },
-		).catch(() => undefined);
-		return;
-	}
-
-	// Ação: recheck
 	if (inFlightThreads.has(parsed.threadId)) {
 		await interaction.createMessage({
-			content: "Esta sugestão já está sendo verificada. Aguarde alguns segundos.",
+			content: "Esta sugestão está sendo processada no momento. Aguarde alguns segundos.",
 			flags: MessageFlags.EPHEMERAL,
 		});
 		return;
@@ -378,6 +372,30 @@ export async function handleSuggestionInteraction(
 	}
 
 	const authorId = existingDoc?.authorId ?? thread.ownerID;
+
+	if (parsed.action === "delete") {
+		if (!isStaff && interaction.user.id !== authorId) {
+			await interaction.createMessage({
+				content: "Apenas o autor da sugestão ou a equipe pode apagar esta sugestão.",
+				flags: MessageFlags.EPHEMERAL,
+			});
+			return;
+		}
+		await interaction.deferUpdate();
+		try {
+			await client.rest.channels.delete(parsed.threadId, `Sugestão apagada por ${interaction.user.tag}`);
+			await Sugestao.deleteOne({ threadId: parsed.threadId }).catch(() => undefined);
+		} catch (error) {
+			console.error(`[SUGESTOES] Erro ao apagar tópico ${parsed.threadId}:`, error);
+			await interaction.createFollowup({
+				content: "Não foi possível apagar a sugestão. Verifique se o bot tem permissão de gerenciar tópicos.",
+				flags: MessageFlags.EPHEMERAL,
+			}).catch(() => undefined);
+		}
+		return;
+	}
+
+	// Ação: recheck
 	if (!isStaff && interaction.user.id !== authorId) {
 		await interaction.createMessage({
 			content: "Apenas o autor da sugestão ou a equipe pode solicitar uma nova verificação.",

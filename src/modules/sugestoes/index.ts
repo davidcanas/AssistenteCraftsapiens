@@ -10,6 +10,7 @@ export { analyzeSuggestion, type SuggestionVerdict } from "./analyzer";
 export {
 	getSugestoesConfig,
 	handleForumThreadCreate,
+	handleForumThreadDelete,
 	handleSuggestionInteraction,
 	isSuggestionInteraction,
 	startSugestoes,

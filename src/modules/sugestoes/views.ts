@@ -20,17 +20,17 @@ function truncate(text: string, max: number): string {
 	return `${text.slice(0, max - 3)}...`;
 }
 
-export function buildSuggestionCustomId(action: "recheck" | "dismiss", threadId: string): string {
+export function buildSuggestionCustomId(action: "recheck" | "delete", threadId: string): string {
 	return `${SUGESTAO_PREFIX}${action}:${threadId}`;
 }
 
-export function parseSuggestionCustomId(customId: string): { action: "recheck" | "dismiss"; threadId: string } | null {
+export function parseSuggestionCustomId(customId: string): { action: "recheck" | "delete"; threadId: string } | null {
 	if (!customId.startsWith(SUGESTAO_PREFIX)) {
 		return null;
 	}
 	const rest = customId.slice(SUGESTAO_PREFIX.length);
 	const [action, threadId] = rest.split(":");
-	if ((action === "recheck" || action === "dismiss") && threadId) {
+	if ((action === "recheck" || action === "delete") && threadId) {
 		return { action, threadId };
 	}
 	return null;
@@ -53,7 +53,7 @@ export function buildSuggestionFeedbackMessage(
 		: verdict.verdictStatus === "repetida"
 			? "🔁 Sugestão possivelmente repetida"
 			: verdict.verdictStatus === "invalida"
-				? "❌ Sugestão fora das diretrizes"
+				? "❌ Sugestão sem nexo ou inviável"
 				: "⚠️ Sugestão precisa de ajustes";
 
 	const statusLines = [
@@ -105,7 +105,9 @@ export function buildSuggestionFeedbackMessage(
 
 	const description = isApproved
 		? `Obrigado pela contribuição, <@${authorId}>! Sua sugestão segue a estrutura e as regras do canal e está pronta para a comunidade discutir e avaliar.`
-		: `Olá, <@${authorId}>! Analisei sua sugestão com base nas diretrizes do canal e encontrei alguns pontos para revisar.\nVocê pode **editar sua mensagem inicial ou título** e clicar em **Reverificar sugestão** abaixo.`;
+		: verdict.verdictStatus === "invalida"
+			? `⚠️ Olá, <@${authorId}>! Esta sugestão foi sinalizada como **sem nexo, absurda ou inviável** para o servidor.\nSe quiser reformular com uma proposta real, edite a mensagem inicial e clique em **Reverificar sugestão**, ou clique em **Apagar sugestão** para remover o tópico.`
+			: `Olá, <@${authorId}>! Analisei sua sugestão com base nas diretrizes do canal e encontrei alguns pontos para revisar.\nVocê pode **editar sua mensagem inicial ou título** e clicar em **Reverificar sugestão**, ou remover o tópico em **Apagar sugestão**.`;
 
 	const embed: EmbedOptions = {
 		title,
@@ -133,9 +135,9 @@ export function buildSuggestionFeedbackMessage(
 					},
 					{
 						type: ComponentTypes.BUTTON,
-						style: ButtonStyles.SECONDARY,
-						customID: buildSuggestionCustomId("dismiss", threadId),
-						label: "Dispensar aviso",
+						style: ButtonStyles.DANGER,
+						customID: buildSuggestionCustomId("delete", threadId),
+						label: "Apagar sugestão",
 						emoji: { name: "🗑️" },
 					},
 				],

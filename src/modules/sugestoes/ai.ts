@@ -151,7 +151,11 @@ Avalie a nova sugestão com base nas Diretrizes oficiais:
 - Apenas uma ideia por tópico (não misturar assuntos diferentes).
 - Se tiver prints, vídeos ou exemplos, enviar junto (Anexos é opcional quando não houver).
 - Evitar sugestões vagas (ex: apenas "a volta do geo1" sem explicar por que e como funcionaria).
-- A ideia precisa fazer sentido como uma sugestão coerente para o servidor (não pode ser spam, trollagem, texto sem nexo, ou pedido completamente desconexo/impossível de entender; reporte de bugs ou denúncias não são sugestões, embora possa sinalizar isso em fazSentido=false).
+- A ideia precisa fazer sentido como uma sugestão séria e coerente para o servidor. Marque "fazSentido": false SEMPRE que a sugestão for:
+  * estúpida, absurda, sem lógica, piada/meme ou trollagem (mesmo que tente preencher o modelo, ex.: "dar OP/admin para todos", "liberar hack/grief", "deletar o servidor", "destruir a economia de propósito");
+  * texto sem nexo, confuso, desconexo, spam ou impossível de entender;
+  * pedido puramente egoísta sem benefício ao servidor (ex.: "me dá VIP grátis") ou assunto fora do canal (denúncia, revisão de banimento, reporte de bug sem proposta).
+  Explique objetivamente em "motivoSentido" por que a ideia não faz sentido ou é inviável.
 
 📝 Modelo esperado (o Título do fórum já conta como Título):
 Título:

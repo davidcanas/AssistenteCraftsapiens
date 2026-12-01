@@ -253,6 +253,29 @@ function detectMultipleIdeasHeuristic(content: string): boolean {
 	return hasNumberedIdeas || hasSecondIdeaPhrase;
 }
 
+const NONSENSE_OR_TROLL_PATTERNS: Array<{ regex: RegExp; reason: string }> = [
+	{
+		regex: /\b(?:dar|liberar|colocar)\s+(?:op|admin|adm|staff|criativo|gamemode\s*1|gm\s*1)\s+(?:pra|para)\s+(?:todo\s+mundo|todos|mim)\b/,
+		reason: "A proposta sugere algo inviável ou sem sentido para o funcionamento justo do servidor.",
+	},
+	{
+		regex: /\b(?:deletar|apagar|fechar|destruir|derrubar)\s+(?:o\s+)?(?:servidor|server|craftsapiens|mapa)\b/,
+		reason: "A mensagem parece uma brincadeira ou proposta destrutiva sem sentido como sugestão.",
+	},
+	{
+		regex: /\b(?:liberar|permitir)\s+(?:hack|hacks|x-?ray|cheat|cheats|grief|griefing|dupe|duplicar)\b/,
+		reason: "A proposta vai contra princípios básicos de jogo justo e não faz sentido para o servidor.",
+	},
+	{
+		regex: /\b(?:me\s+da|quero|ganhar)\s+(?:vip|sapiens|dinheiro|itens?)\s+(?:de\s+graca|gratis)\b/,
+		reason: "Pedidos pessoais de benefícios gratuitos não constituem uma sugestão válida para o servidor.",
+	},
+];
+
+const NOISE_WORDS = new Set([
+	"kkk", "kkkk", "haha", "hahaha", "rsrs", "asdf", "qwerty", "zxcv", "teste", "test", "bla", "blabla", "lorem", "ipsum",
+]);
+
 function checkMakesSenseHeuristic(title: string, content: string, attachmentCount: number): { ok: boolean; reason: string } {
 	const cleanContent = content.replace(/https?:\/\/\S+/g, "").trim();
 	const combinedTokens = tokenize(`${title} ${cleanContent}`);
@@ -266,12 +289,23 @@ function checkMakesSenseHeuristic(title: string, content: string, attachmentCoun
 
 	const rawAlpha = normalizeText(`${title} ${cleanContent}`).replace(/[^a-z0-9\s]/g, "");
 	const words = rawAlpha.split(/\s+/).filter(Boolean);
-	const gibberishWords = words.filter((w) => /(.)\1{4,}/.test(w) || (w.length > 18 && !/[aeiou]/.test(w)));
-	if (words.length > 0 && gibberishWords.length / words.length > 0.4) {
+	const gibberishWords = words.filter(
+		(w) => /(.)\1{3,}/.test(w) || (w.length > 16 && !/[aeiou]/.test(w)) || NOISE_WORDS.has(w),
+	);
+	if (words.length > 0 && gibberishWords.length / words.length >= 0.35) {
 		return {
 			ok: false,
-			reason: "A mensagem parece conter texto aleatório ou sem sentido claro.",
+			reason: "A mensagem parece conter texto aleatório, brincadeira ou sem nexo claro.",
 		};
+	}
+
+	for (const pattern of NONSENSE_OR_TROLL_PATTERNS) {
+		if (pattern.regex.test(rawAlpha)) {
+			return {
+				ok: false,
+				reason: pattern.reason,
+			};
+		}
 	}
 
 	return { ok: true, reason: "A proposta apresenta texto compreensível e relacionado a uma sugestão." };
