@@ -10,6 +10,7 @@ import {
 } from "oceanic.js";
 import CommandContext from "../structures/CommandContext";
 import { handleTicketInteraction, isTicketInteraction } from "../modules/tickets";
+import { handleSuggestionInteraction, isSuggestionInteraction } from "../modules/sugestoes";
 
 export default class InteractionCreate {
     client: Client;
@@ -21,6 +22,10 @@ export default class InteractionCreate {
     async run(interaction: Interaction) {
         if (isTicketInteraction(interaction)) {
             await handleTicketInteraction(this.client, interaction);
+            return;
+        }
+        if (isSuggestionInteraction(interaction)) {
+            await handleSuggestionInteraction(this.client, interaction);
             return;
         }
 

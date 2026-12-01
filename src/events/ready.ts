@@ -1,5 +1,6 @@
 import Client from "../structures/Client";
 import { startTickets } from "../modules/tickets";
+import { startSugestoes } from "../modules/sugestoes";
 
 export default class ready {
 	client: Client;
@@ -38,6 +39,7 @@ export default class ready {
 		}
 
 		startTickets(this.client).catch((e) => console.error("[TICKETS]", e));
+		startSugestoes(this.client).catch((e) => console.error("[SUGESTOES]", e));
 
 	}
 }
