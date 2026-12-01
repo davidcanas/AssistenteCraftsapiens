@@ -25,15 +25,19 @@ export interface AIAnalysisResult {
 	sugestoesMelhoria: string[];
 }
 
-function extractCandidateText(json: any): string {
+export function extractCandidateText(json: any): string {
 	const parts = json?.candidates?.[0]?.content?.parts;
 	if (!Array.isArray(parts) || parts.length === 0) {
 		return "";
 	}
-	return parts.map((p: any) => (typeof p?.text === "string" ? p.text : "")).join("\n").trim();
+	return parts
+		.filter((p: any) => !p?.thought && typeof p?.text === "string")
+		.map((p: any) => p.text)
+		.join("\n")
+		.trim();
 }
 
-function extractJsonObject(raw: string): any | null {
+export function extractJsonObject(raw: string): any | null {
 	const cleaned = raw
 		.replace(/^```(?:json)?\s*/i, "")
 		.replace(/\s*```$/i, "")
@@ -227,33 +231,56 @@ export async function analyzeSuggestionWithAI(
 			headers.Authorization = config.aiKey;
 		}
 
-		const body = {
-			model: config.aiModel || undefined,
-			contents: [
-				{
-					role: "user",
-					parts: [{ text: buildAIPrompt(input, candidates) }],
-				},
-			],
-			generationConfig: {
+		const promptText = buildAIPrompt(input, candidates);
+		const generationConfigs: Array<Record<string, unknown>> = [
+			{
 				temperature: 0.2,
-				maxOutputTokens: 1200,
+				maxOutputTokens: 4096,
+				responseMimeType: "application/json",
+				thinkingConfig: { thinkingLevel: "minimal" },
 			},
-		};
+			{
+				temperature: 0.2,
+				maxOutputTokens: 4096,
+				responseMimeType: "application/json",
+			},
+			{
+				temperature: 0.2,
+				maxOutputTokens: 4096,
+			},
+		];
 
-		const response = await fetch(config.aiUrl, {
-			method: "POST",
-			headers,
-			body: JSON.stringify(body),
-			signal: controller.signal as any,
-		});
+		let response: Awaited<ReturnType<typeof fetch>> | null = null;
+		for (const generationConfig of generationConfigs) {
+			response = await fetch(config.aiUrl, {
+				method: "POST",
+				headers,
+				body: JSON.stringify({
+					model: config.aiModel || undefined,
+					contents: [
+						{
+							role: "user",
+							parts: [{ text: promptText }],
+						},
+					],
+					generationConfig,
+				}),
+				signal: controller.signal as any,
+			});
+			if (response.status !== 400) {
+				break;
+			}
+		}
 
-		if (!response.ok) {
-			console.error(`[SUGESTOES] Erro HTTP na IA: ${response.status} ${response.statusText}`);
+		if (!response || !response.ok) {
+			const status = response ? `${response.status} ${response.statusText}` : "sem resposta";
+			const errText = response ? await response.text().catch(() => "") : "";
+			console.error(`[SUGESTOES] Erro HTTP na IA: ${status}`, errText.slice(0, 400));
 			return null;
 		}
 
 		const json = await response.json();
+		const finishReason = json?.candidates?.[0]?.finishReason;
 		const text = extractCandidateText(json);
 		if (!text) {
 			console.error("[SUGESTOES] Resposta vazia da IA:", JSON.stringify(json));
@@ -263,7 +290,7 @@ export async function analyzeSuggestionWithAI(
 		const parsed = extractJsonObject(text);
 		const sanitized = sanitizeAIResponse(parsed, candidates);
 		if (!sanitized) {
-			console.error("[SUGESTOES] JSON inválido retornado pela IA:", text.slice(0, 300));
+			console.error(`[SUGESTOES] JSON inválido retornado pela IA (finishReason=${finishReason}):`, text.slice(0, 1500));
 			return null;
 		}
 

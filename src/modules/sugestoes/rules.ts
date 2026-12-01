@@ -270,6 +270,14 @@ const NONSENSE_OR_TROLL_PATTERNS: Array<{ regex: RegExp; reason: string }> = [
 		regex: /\b(?:me\s+da|quero|ganhar)\s+(?:vip|sapiens|dinheiro|itens?)\s+(?:de\s+graca|gratis)\b/,
 		reason: "Pedidos pessoais de benefícios gratuitos não constituem uma sugestão válida para o servidor.",
 	},
+	{
+		regex: /\b(?:banir|dar\s+ban|da\s+ban|aplica(?:r)?\s+ban|denunciar|reportar)\s+(?:o\s+|a\s+|esse\s+|essa\s+|no\s+|na\s+|um\s+)?(?:jogador|player|cara|mlk|mano)\b/,
+		reason: "Denúncias ou pedidos de banimento de jogadores devem ser feitos pelo sistema de denúncias/tickets, não no canal de sugestões.",
+	},
+	{
+		regex: /\b(?:fui\s+banido|me\s+baniram|tomei\s+ban|me\s+desbane|tirar\s+(?:o\s+|meu\s+)?ban|revisao\s+de\s+ban|unban)\b/,
+		reason: "Pedidos de desbanimento ou revisão de punição não são sugestões e devem ser tratados em ticket.",
+	},
 ];
 
 const NOISE_WORDS = new Set([
